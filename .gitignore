@@ -1,0 +1,9 @@
+*.o
+*.a
+parse_output
+htsim_*
+*.dat
+*.csv
+idmap.txt
+*_test
+.vscode

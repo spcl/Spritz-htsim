@@ -648,6 +648,23 @@ class UecSink : public DataReceiver {
 
     UecPullPacket* pull();
 
+    uint64_t _ooo_distance_sum = 0;
+    UecBasePacket::seq_t _ooo_distance_max = 0;
+
+    // inside class UecSink (public:, optional convenience)
+    uint64_t ooo_count() const { return _stats.out_of_order; }
+    double   ooo_avg_distance() const {
+        return _stats.out_of_order ? double(_ooo_distance_sum) / double(_stats.out_of_order) : 0.0;
+    }
+    UecBasePacket::seq_t ooo_max_distance() const { return _ooo_distance_max; }
+    UecBasePacket::seq_t _max_first_seen = 0;
+    uint64_t _ooo_late = 0;
+    uint64_t _ooo_late_dist_sum = 0;
+    UecBasePacket::seq_t _ooo_late_dist_max = 0;
+    uint64_t ooo_late_count() const { return _ooo_late; }
+    double   ooo_late_avg_distance() const { return _ooo_late ? double(_ooo_late_dist_sum)/_ooo_late : 0.0; }
+    UecBasePacket::seq_t ooo_late_max_distance() const { return _ooo_late_dist_max; }
+
     bool shouldSack();
     uint16_t unackedPackets();
     void setEndTrigger(Trigger& trigger);

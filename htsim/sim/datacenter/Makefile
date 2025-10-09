@@ -1,6 +1,6 @@
 CC = g++
 CFLAGS = -Wall -std=c++17 -g -Wsign-compare
-CFLAGS += -O2  
+CFLAGS += -O3  
 CRT=`pwd`
 INCLUDE= -I/$(CRT)/.. -I$(CRT) 
 LIB=-L..

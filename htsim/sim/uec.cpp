@@ -616,6 +616,15 @@ UecSrc::UecSrc(TrafficLogger* trafficLogger, EventList& eventList, UecNIC& nic, 
         processEv = &UecSrc::processEv_source;
     }
 
+
+    if (16000000 == _flow_size) {
+        _load_balancing_algo = SOURCE;
+        _load_balancing_algo_strategy = UecSrc::ECMP;
+        nextEntropy = &UecSrc::nextEntropy_source;
+        processEv = &UecSrc::processEv_source;
+        printf("Setting load balancing algo to SOURCE for BG flow\n");
+    }
+
     // by default, end silently
     _end_trigger = 0;
 
@@ -942,6 +951,17 @@ bool UecSrc::checkFinished(UecDataPacket::seq_t cum_ack) {
              << " in_flight now " << _in_flight << endl;
         logMetricFlow();
         _speculating = false;
+
+        cout << "OOO count=" << _sink->ooo_count()
+        << " avgDist=" << _sink->ooo_avg_distance()
+        << " maxDist=" << _sink->ooo_max_distance()
+        << " totalPackets=" << _flow_size / _mss << "\n";
+
+        cout << "OOO(late-only) count=" << _sink->ooo_late_count()
+        << " avgDistLate=" << _sink->ooo_late_avg_distance()
+        << " maxDistLate=" << _sink->ooo_late_max_distance()
+        << " totalPackets=" << _flow_size / _mss << "\n";
+
         if (_end_trigger) {
             _end_trigger->activate();
         }
@@ -2074,6 +2094,13 @@ void UecSrc::setDst(uint32_t dst) {
 
 void UecSrc::setFlowsize(uint64_t flow_size_in_bytes) {
     _flow_size = flow_size_in_bytes;
+    if (16000000 == _flow_size) {
+        _load_balancing_algo = SOURCE;
+        _load_balancing_algo_strategy = UecSrc::ECMP;
+        nextEntropy = &UecSrc::nextEntropy_source;
+        processEv = &UecSrc::processEv_source;
+        printf("Setting load balancing algo to SOURCE for BG flow\n");
+    }
 }
 
 void UecSrc::startFlow() {
@@ -3041,6 +3068,10 @@ UecSink::UecSink(TrafficLogger* trafficLogger, UecPullPacer* pullPacer, UecNIC& 
       _high_epsn(0),
       _retx_backlog(0),
       _latest_pull(INIT_PULL),
+      _max_first_seen(0),
+        _ooo_late(0),
+        _ooo_late_dist_sum(0),
+        _ooo_late_dist_max(0),
       _highest_pull_target(INIT_PULL),
       _received_bytes(0),
       _accepted_bytes(0),
@@ -3080,6 +3111,10 @@ UecSink::UecSink(TrafficLogger* trafficLogger,
       _expected_epsn(0),
       _high_epsn(0),
       _retx_backlog(0),
+      _max_first_seen(0),
+    _ooo_late(0),
+    _ooo_late_dist_sum(0),
+    _ooo_late_dist_max(0),
       _latest_pull(INIT_PULL),
       _highest_pull_target(INIT_PULL),
       _received_bytes(0),
@@ -3260,6 +3295,17 @@ void UecSink::processData(UecDataPacket& pkt) {
         return;
     }
 
+    
+    if (pkt.epsn() < _max_first_seen) {
+        // This first arrival is *late* relative to something newer we've already seen.
+        const auto dist = _max_first_seen - pkt.epsn();   // distance in packets
+        _ooo_late++;
+        _ooo_late_dist_sum += dist;
+        if (dist > _ooo_late_dist_max) _ooo_late_dist_max = dist;
+    } else if (pkt.epsn() > _max_first_seen) {
+        _max_first_seen = pkt.epsn();
+    }
+
     if (_received_bytes == 0) {
         force_ack = true;
     }
@@ -3309,6 +3355,10 @@ void UecSink::processData(UecDataPacket& pkt) {
         _epsn_rx_bitmap[pkt.epsn()] = 1;
         _out_of_order_count++;
         _stats.out_of_order++;
+
+        const UecBasePacket::seq_t dist = pkt.epsn() - _expected_epsn; // OOO distance (packets ahead)
+        _ooo_distance_sum += dist;
+        if (dist > _ooo_distance_max) _ooo_distance_max = dist;
     }
 
     if (ecn || shouldSack() || force_ack) {

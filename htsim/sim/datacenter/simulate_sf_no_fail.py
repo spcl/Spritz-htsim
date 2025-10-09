@@ -43,6 +43,7 @@ def parse_args():
     parser.add_argument("--only-experiment", type=str, default=None, help="Run only the experiment file with this base name (without extension).")
     parser.add_argument("--cc", type=str, default="SMARTT_ECN", help="Congestion control (default SMARTT_ECN).")
     parser.add_argument("--verbose", action="store_true", help="Print each command before executing.")
+    parser.add_argument("--only-lb-name", type=str, default=None, help="Only run SOURCE+LB variants with this lb_name (e.g., ECMP, OPS_U, OPS_W, FLICR, FLOW_V1, FLOW_V2_U, FLOW_V2_W).")
     return parser.parse_args()
 
 
@@ -163,6 +164,8 @@ if __name__ == '__main__':
         lb_list = ["ECMP", "OPS", "OPS", "FLICR", "FLOW_V1", "FLOW_V2", "FLOW_V2"]
         lb_names_list = ["ECMP", "OPS_U", "OPS_W", "FLICR", "FLOW_V1", "FLOW_V2_U", "FLOW_V2_W"]
         for ws, lb, lb_name in zip(weight_scaling_list, lb_list, lb_names_list):
+            if args.only_lb_name and lb_name != args.only_lb_name:
+                continue
             tasks.append((
                 ef,
                 {

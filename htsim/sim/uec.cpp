@@ -617,13 +617,17 @@ UecSrc::UecSrc(TrafficLogger* trafficLogger, EventList& eventList, UecNIC& nic, 
     }
 
 
-    if (16000000 == _flow_size) {
+    if (16000000 == _flow_size || 8000000 == _flow_size) {
         _load_balancing_algo = SOURCE;
         _load_balancing_algo_strategy = UecSrc::ECMP;
         nextEntropy = &UecSrc::nextEntropy_source;
         processEv = &UecSrc::processEv_source;
         printf("Setting load balancing algo to SOURCE for BG flow\n");
     }
+
+
+    configureEcnEmaHalfLife(20);  // slow-ish updates
+
 
     // by default, end silently
     _end_trigger = 0;
@@ -1073,6 +1077,11 @@ void UecSrc::processAck(const UecAckPacket& pkt) {
 
     // WARNING: changed from ev
     uint32_t path_id = pkt.pathid();
+
+
+    updateEcnEma(pkt.ecn_echo());
+    update_weighted_dist_ecn();
+
     (this->*processEv)(path_id, pkt.ecn_echo() ? PATH_ECN:PATH_GOOD);
 
     average_ecn_bytes(pkt_size,newly_recvd_bytes, pkt.ecn_echo());
@@ -1981,6 +1990,37 @@ void UecSrc::update_weighted_dist() {
     _dist_weighted = std::discrete_distribution<>(_weights.begin(), _weights.end());
 }
 
+
+void UecSrc::update_weighted_dist_ecn() {
+
+    if (_load_balancing_algo_strategy != UecSrc::FLOW_V1 && _load_balancing_algo_strategy != UecSrc::FLOW_V2)
+        return;
+
+    if (_weights.size() < 1) {
+        return;
+    }
+
+    /* if (count_packet % 50 == 0) {
+        printf("Flow %s - ECN Rate is %f\n", _flow.str().c_str(), ecn_ema_);
+    } */
+    count_packet++;
+
+    if (ecn_ema_ > 0.9 && !minimal_mode) {
+
+        //printf("Size Weight is %d %d %d\n", _weights.size(), _load_balancing_algo_strategy, _flow_size); fflush(stdout);
+
+        old_weight = _weights[0];
+        _weights[0] = _small_flows_weight;
+        //printf("Flow %s - Entered Minimal Routes \n", _flow.str().c_str());
+        minimal_mode = true;
+        _dist_weighted = std::discrete_distribution<>(_weights.begin(), _weights.end());
+    } else if (minimal_mode && ecn_ema_ < 0.7) {
+        _weights[0] = old_weight;
+        _dist_weighted = std::discrete_distribution<>(_weights.begin(), _weights.end());
+        minimal_mode = false;
+    }
+}
+
 void UecSrc::setDst(uint32_t dst) {
     _dstaddr = dst;
     // Important - assume setSrc was called before setDst
@@ -2080,6 +2120,7 @@ void UecSrc::setDst(uint32_t dst) {
 
     _generator = mt19937(33);
     update_weighted_dist();
+    
 
     // Init (src, dst) entries in global persistant dictionaries - if not exist already
     if (_last_ack_timestamp.find({_srcaddr, _dstaddr}) == _last_ack_timestamp.end())

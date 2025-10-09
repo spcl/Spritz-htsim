@@ -233,6 +233,25 @@ public:
     static bool _sender_based_cc;
     static bool _receiver_based_cc;
 
+    double ecn_ema_ = 0.0;            // or seed with first sample if you prefer
+    double alpha_ecn_ = 0.0;          // EMA smoothing factor, set by configureEcnEmaHalfLife()
+    double old_weight = 0;
+
+    // Call once to set how "slow" the EMA should react.
+    // half_life_pkts: after this many packets, a step change decays by 50%.
+    inline void configureEcnEmaHalfLife(double half_life_pkts) noexcept {
+        half_life_pkts = std::max(1.0, half_life_pkts);
+        alpha_ecn_ = 1.0 - std::exp(-std::log(2.0) / half_life_pkts);
+        // e.g., half_life_pkts = 1000 makes updates nice and slow
+    }
+
+    // Call per packet to update the fraction of ECN-marked packets.
+    // ecn_marked: true if this packet had ECN set, false otherwise.
+    inline void updateEcnEma(bool ecn_marked) noexcept {
+        const double x = ecn_marked ? 1.0 : 0.0;
+        ecn_ema_ += alpha_ecn_ * (x - ecn_ema_);
+    }
+
     enum Sender_CC {
         DCTCP,
         NSCC,
@@ -498,7 +517,9 @@ private:
     mem_b get_bdp(simtime_picosec rtt);
     void update_nscc(int path_index);
     void update_weighted_dist();
-
+    void update_weighted_dist_ecn();
+    bool minimal_mode = false;
+    int count_packet = 0;
     // entropy value calculation
     uint16_t _no_of_paths;       // must be a power of 2
     uint16_t _path_random;       // random upper bits of EV, set at startup and never changed

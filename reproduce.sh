@@ -77,9 +77,20 @@ plot_fig7() {
   mkdir -p "$out_dir"
 
   echo "[T3] Plotting Fig. 7 (collectives + trace)"
+
+  # Allreduce Ring CCT (DF + SF)
   python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment allreduce_ring_bg_64MiB_4MiB --df-topo p4a8h4 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_df_allreduce_ring_cct.pdf"
   python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment allreduce_ring_bg_64MiB_4MiB --sf-topo p7q9 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_sf_allreduce_ring_cct.pdf"
 
+  # Allreduce Butterfly CCT (DF + SF)
+  python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment allreduce_bf_bg_64MiB_4MiB --df-topo p4a8h4 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_df_allreduce_bf_cct.pdf"
+  python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment allreduce_bf_bg_64MiB_4MiB --sf-topo p7q9 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_sf_allreduce_bf_cct.pdf"
+
+  # Alltoall CCT (DF + SF)
+  python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment alltoall_n4_bg_64MiB_4MiB --df-topo p4a8h4 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_df_alltoall_cct.pdf"
+  python3 "$DC_DIR/plot_coll.py" --output-root "$output_root" --experiment alltoall_n4_bg_64MiB_4MiB --sf-topo p7q9 --scenario no_fail --unit ms --no-show --outfile "$out_dir/fig7_sf_alltoall_cct.pdf"
+
+  # WebSearch datacenter traces (DF + SF)
   python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment WebSearch_2ms_l10_balance_global --df-topo p4a8h4 --scenario no_fail --layout stacked --no-show --outfile "$out_dir/fig7_df_websearch.pdf"
   python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment WebSearch_2ms_l10_balance_global --sf-topo p7q9 --scenario no_fail --layout stacked --no-show --outfile "$out_dir/fig7_sf_websearch.pdf"
 }
@@ -90,7 +101,25 @@ plot_fig8() {
   mkdir -p "$out_dir"
 
   echo "[T3] Plotting Fig. 8 (2% failed links)"
+
+  # Permutation
   python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment permutation_global_4MiB --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_permutation_fail_2p.pdf" || true
+
+  # Adversarial (DF uses adv_i5_4MiB, SF uses adv_all_4MiB — generate each topology separately)
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment adv_i5_4MiB --df-topo p4a8h4 --scenario fail_2p --no-show --outfile "$out_dir/fig8_adversarial_fail_2p_df.pdf" || true
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment adv_all_4MiB --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_adversarial_fail_2p_sf.pdf" || true
+
+  # Allreduce Ring
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment allreduce_ring_bg_64MiB_4MiB --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_allreduce_ring_fail_2p.pdf" || true
+
+  # Allreduce Butterfly
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment allreduce_bf_bg_64MiB_4MiB --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_allreduce_bf_fail_2p.pdf" || true
+
+  # Alltoall
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment alltoall_n4_bg_64MiB_4MiB --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_alltoall_fail_2p.pdf" || true
+
+  # WebSearch
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment WebSearch_2ms_l10_balance_global --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_websearch_fail_2p.pdf" || true
 }
 
 main() {

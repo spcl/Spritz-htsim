@@ -42,6 +42,7 @@ def parse_args():
     parser.add_argument("--parallel", type=int, default=1, help="Number of variant runs to execute in parallel.")
     parser.add_argument("--only-experiment", type=str, default=None, help="Run only the experiment file with this base name (without extension).")
     parser.add_argument("--cc", type=str, default="SMARTT_ECN", help="Congestion control (default SMARTT_ECN).")
+    parser.add_argument("--output-root", type=str, default="experiments_output", help="Output root directory (default: experiments_output).")
     parser.add_argument("--verbose", action="store_true", help="Print each command before executing.")
     parser.add_argument("--only-lb-name", type=str, default=None, help="Only run SOURCE+LB variants with this lb_name (e.g., ECMP, OPS_U, OPS_W, FLICR, FLOW_V1, FLOW_V2_U, FLOW_V2_W).")
     return parser.parse_args()
@@ -117,13 +118,16 @@ if __name__ == '__main__':
     p, q = (7, 9)
     topo = f"p{p}q{q}"
     input_dir = f"experiments/sf/{topo}"
-    output_dir = f"experiments_output/sf/{topo}/no_fail"
+    output_dir = os.path.join(args.output_root, "sf", topo, "no_fail")
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
     print(f"Repo root: {repo_root}")
     binary_path = os.path.join(repo_root, "htsim/sim/datacenter/htsim_uec_sf")
     basepath_abs = os.path.abspath(os.path.join(repo_root, "htsim/sim/datacenter/topologies", "slimfly", topo))
 
-    experiment_files = [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f))]
+    experiment_files = [
+        f for f in os.listdir(input_dir)
+        if f.endswith(".cm") and os.path.isfile(os.path.join(input_dir, f))
+    ]
     if args.only_experiment:
         experiment_files = [f for f in experiment_files if f.split(".")[0] == args.only_experiment]
     if not experiment_files:
@@ -134,7 +138,7 @@ if __name__ == '__main__':
     exp_dirs = {}
     for ef in experiment_files:
         en = ef.split(".")[0]
-        root_dir = os.path.join(".", output_dir, en)
+        root_dir = os.path.join(output_dir, en)
         logs_dir = os.path.join(root_dir, "run_logs")
         os.makedirs(logs_dir, exist_ok=True)
         exp_dirs[en] = {"root": root_dir, "logs": logs_dir}

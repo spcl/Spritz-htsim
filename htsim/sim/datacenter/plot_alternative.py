@@ -469,6 +469,7 @@ def main():
     ap.add_argument("--df-topo", default="p4a8h4", help="Dragonfly topology folder (default p4a8h4).")
     ap.add_argument("--sf-topo", help="Slim Fly topology folder (e.g., p7q9).")
     ap.add_argument("--output-root", default="experiments_output", help="Root output directory (default experiments_output).")
+    ap.add_argument("--scenario", choices=["no_fail", "fail_2p"], default="no_fail", help="Which scenario subfolder to use (default no_fail).")
     ap.add_argument("--unit", choices=["us", "ms"], default="us", help="Time unit for FCT (default us).")
     ap.add_argument("--srcs-filter", type=int, choices=[0,1,2], default=0, help="0=all,1=only chosen subset,2=exclude subset.")
     ap.add_argument("--detail-type", choices=["duration","percentiles_99","ooo_avg"], default="duration", help="Second panel metric (classic layout only).")
@@ -483,9 +484,9 @@ def main():
 
     # Use Slim Fly when --sf-topo is provided; otherwise default to Dragonfly.
     if args.sf_topo:
-        base_path = os.path.join(args.output_root, "sf", args.sf_topo, "no_fail", args.experiment)
+        base_path = os.path.join(args.output_root, "sf", args.sf_topo, args.scenario, args.experiment)
     else:
-        base_path = os.path.join(args.output_root, "df", args.df_topo, "no_fail", args.experiment)
+        base_path = os.path.join(args.output_root, "df", args.df_topo, args.scenario, args.experiment)
 
     if not os.path.isdir(base_path):
         raise FileNotFoundError(f"Base path not found: {base_path}")

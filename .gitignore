@@ -7,3 +7,11 @@ htsim_*
 idmap.txt
 *_test
 .vscode
+
+# Ignore Windows download metadata files (can break experiment discovery)
+*:Zone.Identifier
+**/*:Zone.Identifier
+
+# Reproduction outputs
+htsim/sim/datacenter/experiments_output*/
+paper_plots/

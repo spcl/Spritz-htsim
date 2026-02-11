@@ -12,11 +12,17 @@ def parse_args():
     p.add_argument("--output-root", default="experiments_output", help="Root output directory (default: experiments_output).")
     p.add_argument("--df-topo", default="p4a8h4", help="Dragonfly topology folder (default: p4a8h4).")
     p.add_argument("--sf-topo", default="p7q9", help="Slim Fly topology folder (if present).")
+    p.add_argument("--scenario", choices=["no_fail", "fail_2p"], default="no_fail", help="Which scenario subfolder to plot (default: no_fail).")
     p.add_argument("--no-sf", action="store_true", help="Disable Slim Fly (bottom) plot.")
     p.add_argument("--outfile", default=None, help="PDF output filename (default: poster_child_<experiment>.pdf).")
+    p.add_argument("--no-show", action="store_true", help="Do not display the plot window (useful for batch/headless runs).")
     return p.parse_args()
 
 args = parse_args()
+
+if args.no_show:
+    # Ensure headless-safe rendering
+    plt.switch_backend("Agg")
 
 routings = [
     "MINIMAL",
@@ -37,8 +43,8 @@ colors = ["#262636", "#743141", "#973846", "#c8593e", "#e08751", "#44888c", "#2b
 experiment = args.experiment
 
 # Determine whether Slim Fly data exists (unless forced off)
-df_base_path = os.path.join(args.output_root, "df", args.df_topo, "no_fail", experiment)
-sf_base_path = os.path.join(args.output_root, "sf", args.sf_topo, "no_fail", experiment)
+df_base_path = os.path.join(args.output_root, "df", args.df_topo, args.scenario, experiment)
+sf_base_path = os.path.join(args.output_root, "sf", args.sf_topo, args.scenario, experiment)
 have_sf = (not args.no_sf) and os.path.isdir(sf_base_path)
 
 # Plotting setup
@@ -109,4 +115,5 @@ if have_sf:
 plt.tight_layout()
 outfile = args.outfile or f"poster_child_{experiment}.pdf"
 plt.savefig(outfile, bbox_inches="tight")
-plt.show()
+if not args.no_show:
+    plt.show()

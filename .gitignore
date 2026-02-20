@@ -24,3 +24,5 @@ htsim/sim/datacenter/core_*
 # SLURM logs
 *.err
 *.out
+spritz_sim_debug.sbatch
+spritz_verify.sbatch

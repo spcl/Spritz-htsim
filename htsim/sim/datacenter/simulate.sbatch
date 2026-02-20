@@ -9,16 +9,16 @@
 #SBATCH --time=24:00:00             # Total run time limit (HH:MM:SS)
 
 # Setup environment
-module load GCC/13.2.0 GCCcore/13.2.0 Python/3.11.5
-source $SCRATCH/uec/uec_env/bin/activate
+# module load GCC/13.2.0 GCCcore/13.2.0 Python/3.11.5  # Adjust for your cluster
+# source $SCRATCH/uec/uec_env/bin/activate             # Adjust for your environment
 
 # Build
-cd $SCRATCH/uec/sc25-spritz/htsim/sim
+cd $SCRATCH/Spritz-htsim/htsim/sim
 make clean
 make all
 
 # Run
-cd $SCRATCH/uec/sc25-spritz/htsim/sim/datacenter
+cd $SCRATCH/Spritz-htsim/htsim/sim/datacenter
 python simulate_df_no_fail.py > /dev/null 2> simulate_df_no_fail_error.log
 python simulate_df_fail_2p.py > /dev/null 2> simulate_df_fail_2p_error.log
 python simulate_sf_no_fail.py > /dev/null 2> simulate_sf_no_fail_error.log

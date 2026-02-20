@@ -9,7 +9,7 @@ usage() {
 Usage:
   bash reproduce.sh quick
   bash reproduce.sh full
-  bash reproduce.sh plot <fig6|fig7|fig8> [quick|full]
+  bash reproduce.sh plot <fig6|fig7|fig8|incast> [quick|full]
 
 Environment variables:
   REPRO_PARALLEL   Parallel variant runs (default: nproc)
@@ -107,7 +107,7 @@ plot_fig8() {
 
   # Adversarial (DF uses adv_i5_4MiB, SF uses adv_all_4MiB — generate each topology separately)
   python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment adv_i5_4MiB --df-topo p4a8h4 --scenario fail_2p --no-show --outfile "$out_dir/fig8_adversarial_fail_2p_df.pdf" || true
-  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment adv_all_4MiB --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_adversarial_fail_2p_sf.pdf" || true
+  python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment adv_all_4MiB --sf-topo p7q9 --scenario fail_2p --no-df --no-show --outfile "$out_dir/fig8_adversarial_fail_2p_sf.pdf" || true
 
   # Allreduce Ring
   python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment allreduce_ring_bg_64MiB_4MiB --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_allreduce_ring_fail_2p.pdf" || true
@@ -120,6 +120,22 @@ plot_fig8() {
 
   # WebSearch
   python3 "$DC_DIR/plot.py" --output-root "$output_root" --experiment WebSearch_2ms_l10_balance_global --df-topo p4a8h4 --sf-topo p7q9 --scenario fail_2p --no-show --outfile "$out_dir/fig8_websearch_fail_2p.pdf" || true
+}
+
+plot_incast() {
+  local output_root="$1"; shift
+  local out_dir="$1"; shift
+  mkdir -p "$out_dir"
+
+  echo "[T3] Plotting Incast + Bystanders experiment"
+
+  # DF: incast flows (dstNode=160) and bystanders
+  python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment incast_bystanders_4MiB --df-topo p4a8h4 --layout stacked --unit us --flow-kind incast --incast-dst 160 --no-show --outfile "$out_dir/incast_df_incast.pdf" || true
+  python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment incast_bystanders_4MiB --df-topo p4a8h4 --layout stacked --unit us --flow-kind bystanders --incast-dst 160 --no-show --outfile "$out_dir/incast_df_bystanders.pdf" || true
+
+  # SF: incast flows (dstNode=161) and bystanders
+  python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment incast_bystanders_4MiB --sf-topo p7q9 --layout stacked --unit us --flow-kind incast --incast-dst 161 --no-show --outfile "$out_dir/incast_sf_incast.pdf" || true
+  python3 "$DC_DIR/plot_alternative.py" --output-root "$output_root" --experiment incast_bystanders_4MiB --sf-topo p7q9 --layout stacked --unit us --flow-kind bystanders --incast-dst 161 --no-show --outfile "$out_dir/incast_sf_bystanders.pdf" || true
 }
 
 main() {
@@ -154,9 +170,13 @@ main() {
       run_df_fail "$out_root" permutation_global_4MiB
       run_sf_fail "$out_root" permutation_global_4MiB
 
+      # Incast + bystanders (DF only in quick mode)
+      run_df_no_fail "$out_root" incast_bystanders_4MiB
+
       plot_fig6 "$out_root" "$plots_root/fig6"
       plot_fig7 "$out_root" "$plots_root/fig7"
       plot_fig8 "$out_root" "$plots_root/fig8"
+      plot_incast "$out_root" "$plots_root/fig_incast"
 
       echo "DONE. Raw outputs: $out_root"
       echo "DONE. Plots:       $plots_root"
@@ -178,6 +198,7 @@ main() {
       plot_fig6 "$out_root" "$plots_root/fig6"
       plot_fig7 "$out_root" "$plots_root/fig7"
       plot_fig8 "$out_root" "$plots_root/fig8"
+      plot_incast "$out_root" "$plots_root/fig_incast"
 
       echo "DONE. Raw outputs: $out_root"
       echo "DONE. Plots:       $plots_root"
@@ -193,6 +214,7 @@ main() {
         fig6) plot_fig6 "$out_root" "$plots_root/fig6" ;;
         fig7) plot_fig7 "$out_root" "$plots_root/fig7" ;;
         fig8) plot_fig8 "$out_root" "$plots_root/fig8" ;;
+        incast) plot_incast "$out_root" "$plots_root/fig_incast" ;;
         *)
           echo "Unknown figure: $fig" >&2
           usage

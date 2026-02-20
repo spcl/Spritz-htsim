@@ -26,7 +26,7 @@ colors = ["#262636", "#7e2c40", "#a42f44", "#d85034", "#ee8143", "#228a8d", "#14
 BAR_ANNOTATION_SCALE = 1.08
 AXIS_TITLE_SCALE = 1.2
 
-def create_thesis_plot(base_path, experiment, unit, srcs_filter, detail_type, log_scale, show_x_labels, outfile, layout="stacked", show=True, hide_y_titles=False, fig_width=3.6):
+def create_thesis_plot(base_path, experiment, unit, srcs_filter, detail_type, log_scale, show_x_labels, outfile, layout="stacked", show=True, hide_y_titles=False, fig_width=3.6, flow_kind=None, incast_dst=None):
     data = []
     data_avg = []
     data_traffic_end = []
@@ -47,15 +47,20 @@ def create_thesis_plot(base_path, experiment, unit, srcs_filter, detail_type, lo
             raise FileNotFoundError(f"Missing flows file: {flows_csv}")
         df = pd.read_csv(flows_csv)
         # df_summary = pd.read_csv(summary_csv)  # removed
-        if srcs_filter in (1, 2):
+        if srcs_filter in (1, 2) or flow_kind:
             if "srcNode_dstNode_flowId" in df.columns:
                 df[["srcNode", "dstNode", "flowId"]] = df["srcNode_dstNode_flowId"].str.split("_", expand=True)
                 df["srcNode"] = df["srcNode"].astype(int)
                 df["dstNode"] = df["dstNode"].astype(int)
                 if srcs_filter == 1:
                     df = df[df["srcNode"].isin(srcs) & df["dstNode"].isin(srcs)]
-                else:
+                elif srcs_filter == 2:
                     df = df[~(df["srcNode"].isin(srcs) & df["dstNode"].isin(srcs))]
+                if flow_kind and incast_dst is not None:
+                    if flow_kind == "incast":
+                        df = df[df["dstNode"] == incast_dst]
+                    elif flow_kind == "bystanders":
+                        df = df[df["dstNode"] != incast_dst]
         if unit == "us":
             fct_vals = (df["fctNs"] / 1000.0).dropna()
             end_vals = (df["endTimeNs"] / 1000.0).dropna()
@@ -480,7 +485,12 @@ def main():
     ap.add_argument("--no-show", action="store_true", help="Do not display the plot window.")
     ap.add_argument("--no-y-titles", action="store_true", help="Disable y-axis titles on all subplots.")
     ap.add_argument("--fig-width", type=float, default=3.5, help="Figure width in inches (default 3.6).")
+    ap.add_argument("--flow-kind", choices=["incast", "bystanders"], default=None, help="Filter flows: incast (to target dst) or bystanders (all others). Requires --incast-dst.")
+    ap.add_argument("--incast-dst", type=int, default=None, help="Destination node ID for incast flows (e.g., 160 for DF, 161 for SF).")
     args = ap.parse_args()
+
+    if args.flow_kind and args.incast_dst is None:
+        ap.error("--flow-kind requires --incast-dst")
 
     # Use Slim Fly when --sf-topo is provided; otherwise default to Dragonfly.
     if args.sf_topo:
@@ -504,6 +514,8 @@ def main():
         show=not args.no_show,
         hide_y_titles=args.no_y_titles,
         fig_width=args.fig_width,
+        flow_kind=args.flow_kind,
+        incast_dst=args.incast_dst,
     )
 
 if __name__ == "__main__":

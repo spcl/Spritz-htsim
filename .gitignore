@@ -15,3 +15,12 @@ idmap.txt
 # Reproduction outputs
 htsim/sim/datacenter/experiments_output*/
 paper_plots/
+sim_progress.log
+
+# Core dumps
+core_*
+htsim/sim/datacenter/core_*
+
+# SLURM logs
+*.err
+*.out

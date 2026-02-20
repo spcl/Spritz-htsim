@@ -14,6 +14,7 @@ def parse_args():
     p.add_argument("--sf-topo", default="p7q9", help="Slim Fly topology folder (if present).")
     p.add_argument("--scenario", choices=["no_fail", "fail_2p"], default="no_fail", help="Which scenario subfolder to plot (default: no_fail).")
     p.add_argument("--no-sf", action="store_true", help="Disable Slim Fly (bottom) plot.")
+    p.add_argument("--no-df", action="store_true", help="Disable Dragonfly (top) plot.")
     p.add_argument("--outfile", default=None, help="PDF output filename (default: poster_child_<experiment>.pdf).")
     p.add_argument("--no-show", action="store_true", help="Do not display the plot window (useful for batch/headless runs).")
     return p.parse_args()
@@ -42,13 +43,17 @@ colors = ["#262636", "#743141", "#973846", "#c8593e", "#e08751", "#44888c", "#2b
 
 experiment = args.experiment
 
-# Determine whether Slim Fly data exists (unless forced off)
+# Determine whether DF / SF data exists (unless forced off)
 df_base_path = os.path.join(args.output_root, "df", args.df_topo, args.scenario, experiment)
 sf_base_path = os.path.join(args.output_root, "sf", args.sf_topo, args.scenario, experiment)
+have_df = (not args.no_df) and os.path.isdir(df_base_path)
 have_sf = (not args.no_sf) and os.path.isdir(sf_base_path)
 
 # Plotting setup
-rows = 2 if have_sf else 1
+rows = int(have_df) + int(have_sf)
+if rows == 0:
+    print(f"Error: no data found for experiment '{experiment}' in DF or SF paths.")
+    import sys; sys.exit(1)
 row_heights = [1.2] * rows
 total_height = sum(row_heights)
 #fig = plt.figure(figsize=(1.7, total_height))
@@ -69,30 +74,37 @@ def load_dataset(base_path, routings):
         p99.append(np.percentile(fct_us.values, 99))
     return data, p99
 
-# Dragonfly (top)
-ax1 = fig.add_subplot(gs[0])
-df_data, df_p99 = load_dataset(df_base_path, routings)
-positions = np.arange(len(df_data))
-parts = ax1.violinplot(df_data, showmeans=True, showmedians=False, showextrema=True, positions=positions)
-for i, color in enumerate(colors):
-    parts["bodies"][i].set_facecolor(color)
-    parts["bodies"][i].set_alpha(0.5)
-for k in ["cbars", "cmeans", "cmaxes", "cmins"]:
-    parts[k].set_color(colors)
-ax1.scatter(positions, df_p99, color="black", marker="D", s=22, zorder=3, label="99th Percentile")
-ax1.grid(color="gray", linestyle=":", linewidth=0.5, axis="y")
-ax1.set_xticks(positions)
-ax1.tick_params(axis="y", labelsize=9)
-if have_sf:
-    ax1.tick_params(bottom=False, labelbottom=False)
-else:
-    ax1.set_xticklabels(tick_labels, rotation=45, fontsize=8)
-    for label in ax1.get_xticklabels():
-        label.set_horizontalalignment("right")
+current_row = 0
+
+# Dragonfly (top) — only if data exists
+if have_df:
+    ax1 = fig.add_subplot(gs[current_row])
+    df_data, df_p99 = load_dataset(df_base_path, routings)
+    positions = np.arange(len(df_data))
+    parts = ax1.violinplot(df_data, showmeans=True, showmedians=False, showextrema=True, positions=positions)
+    for i, color in enumerate(colors):
+        parts["bodies"][i].set_facecolor(color)
+        parts["bodies"][i].set_alpha(0.5)
+    for k in ["cbars", "cmeans", "cmaxes", "cmins"]:
+        parts[k].set_color(colors)
+    ax1.scatter(positions, df_p99, color="black", marker="D", s=22, zorder=3, label="99th Percentile")
+    ax1.grid(color="gray", linestyle=":", linewidth=0.5, axis="y")
+    ax1.set_xticks(positions)
+    ax1.tick_params(axis="y", labelsize=9)
+    if have_sf:
+        ax1.tick_params(bottom=False, labelbottom=False)
+    else:
+        ax1.set_xticklabels(tick_labels, rotation=45, fontsize=8)
+        for label in ax1.get_xticklabels():
+            label.set_horizontalalignment("right")
+    current_row += 1
 
 # Slim Fly (bottom) if available
 if have_sf:
-    ax2 = fig.add_subplot(gs[1], sharex=ax1)
+    if not have_df:
+        positions = np.arange(len(routings))
+    share_ax = ax1 if have_df else None
+    ax2 = fig.add_subplot(gs[current_row], sharex=share_ax)
     try:
         sf_data, sf_p99 = load_dataset(sf_base_path, routings)
         parts = ax2.violinplot(sf_data, showmeans=True, showmedians=False, showextrema=True, positions=positions)
